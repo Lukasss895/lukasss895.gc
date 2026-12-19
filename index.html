@@ -77,6 +77,18 @@
                             <button onclick="uploadInventoryFile()" class="btn-steam btn-green">Upload inventory.txt</button>
                         </div>
                         <button onclick="downloadUpdatedInventory()" class="btn-steam">Download Updated inventory.txt</button>
+                        <div style="margin-top:18px;padding-top:14px;border-top:1px solid #2a475e;">
+                            <b style="color:#fff;">Automaticka synchronizacia (GOCR_GC.exe)</b>
+                            <p style="margin:8px 0 10px;line-height:1.5;font-size:13px;">
+                                Spusti <b>GOCR_GC.exe</b> aspon raz a potom klikni na <b>Prepojit s GOCR_GC</b>. Prehliadac sa spyta, ci otvorit GOCR GC, potvrd. Dalej sa inventory.txt aktualizuje sam pri spusteni hry, po jej vypnuti a po kazdom trade.
+                            </p>
+                            <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+                                <button class="btn-steam btn-green" onclick="gcLink()">Prepojit s GOCR_GC</button>
+                                <button class="btn-steam" onclick="gcCopyToken()" title="Len ak prepojenie nefunguje: token vloz do GOCR+GC_sync.ini za token=">Copy token (zalozny sposob)</button>
+                            </div>
+                            <input id="sync-token" type="password" readonly value="" style="position:absolute;left:-9999px;">
+                            <div id="sync-token-msg" style="font-size:12px;color:#8f98a0;margin-top:6px;"></div>
+                        </div>
                     </div>
                 </div>
 
@@ -141,6 +153,15 @@
         <div id="players-list" style="display:grid; grid-template-columns: repeat(3, 1fr); gap:15px;"></div>
     </div>
 
+    <script>
+    function gcTok(){try{return localStorage.getItem('gc_token')||''}catch(e){return ''}}
+    function gcLink(){var t=gcTok(),m=document.getElementById('sync-token-msg');if(!t){m.textContent='Najprv sa prihlas.';return}m.textContent='Ak sa nic neotvori, spusti najprv GOCR_GC.exe aspon raz.';location.href='gocr-sync://link?t='+encodeURIComponent(t)}
+    function gcCopyToken(){var t=gcTok(),m=document.getElementById('sync-token-msg'),i=document.getElementById('sync-token');
+      if(!t){m.textContent='Najprv sa prihlas.';return}
+      var ok=function(){m.textContent='Token skopirovany.'},
+          fb=function(){var p=i.type;i.value=t;i.type='text';i.select();try{document.execCommand('copy')?ok():m.textContent='Skopiruj token rucne (Show, potom Ctrl+C).'}catch(e){m.textContent='Skopiruj token rucne (Show, potom Ctrl+C).'}i.type=p};
+      if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(ok,fb);else fb()}
+    </script>
     <script src="app.js"></script>
 </body>
 </html>
