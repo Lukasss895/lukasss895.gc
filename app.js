@@ -43,10 +43,10 @@ const getSticker=it=>pickNum(it,(n,k,p)=>(n.includes('sticker')&&(n.endsWith('id
 const getMusic=it=>pickNum(it,(n,k,p)=>n==='musicid'||n==='musickitid'||n==='musickit'||(isAttr(p)&&k==='166'));
 const getCustom=it=>{const x=pickRaw(it,n=>n==='customname'||n==='nametag');return x?String(x):''};
 const RAR={'Consumer Grade':1,'Base Grade':1,'Industrial Grade':2,'High Grade':2,'Mil-Spec Grade':3,'Remarkable':3,'Restricted':4,'Exotic':4,'Classified':5,'Extraordinary':5,'Covert':6,'Contraband':6};
-let CAT={skins:{},byPaint:{},stickers:{},crates:{},music:{},ok:false,nS:0,nT:0,nC:0,nM:0};
+let CAT={skins:{},byPaint:{},stickers:{},crates:{},music:{},collect:{},ok:false,nS:0,nT:0,nC:0,nM:0,nB:0};
 async function getJSON(name){const bases=['https://bymykel.github.io/CSGO-API/api/en/','https://raw.githubusercontent.com/ByMykel/CSGO-API/main/public/api/en/','https://cdn.jsdelivr.net/gh/ByMykel/CSGO-API@main/public/api/en/'];
   for(const b of bases){try{const r=await fetch(b+name);if(r.ok)return await r.json()}catch(e){}}return null}
-async function loadCatalog(){try{const [sk,st,cr,mk]=await Promise.all([getJSON('skins.json'),getJSON('stickers.json'),getJSON('crates.json'),getJSON('music_kits.json')]);if(!sk)return;
+async function loadCatalog(){try{const [sk,st,cr,mk,cl]=await Promise.all([getJSON('skins.json'),getJSON('stickers.json'),getJSON('crates.json'),getJSON('music_kits.json'),getJSON('collectibles.json')]);if(!sk)return;
     const rn=x=>RAR[typeof x==='object'&&x?x.name:x]||3;
     for(const x of sk){const w=x.weapon||{},pi=x.paint_index==null?0:parseInt(x.paint_index,10)||0,e={n:x.name,i:x.image,r:rn(x.rarity)};CAT.nS++;
       if(w.weapon_id!=null&&!CAT.skins[w.weapon_id+'|'+pi])CAT.skins[w.weapon_id+'|'+pi]=e;if(w.name&&!CAT.skins[w.name+'|'+pi])CAT.skins[w.name+'|'+pi]=e;
@@ -55,18 +55,20 @@ async function loadCatalog(){try{const [sk,st,cr,mk]=await Promise.all([getJSON(
     for(const x of (cr||[])){const m=/^crate-(\d+)$/.exec(String(x.id));const d=x.def_index!=null?parseInt(x.def_index,10):(m?parseInt(m[1],10):0);
       if(d&&!CAT.crates[d]){CAT.crates[d]={n:x.name,i:x.image,r:1};CAT.nC++}}
     for(const x of (mk||[])){const m=/^music_kit-(\d+)$/.exec(String(x.id));if(m&&!/^StatTrak/i.test(x.name)){CAT.music[m[1]]={n:x.name,i:x.image,r:3};CAT.nM++}}
+    for(const x of (cl||[])){const d=parseInt(x.def_index,10);if(d&&!CAT.collect[d]){CAT.collect[d]={n:x.name,t:x.type||'Collectible',i:x.image,r:rn(x.rarity)};CAT.nB++}}
     CAT.ok=true}catch(e){}}
 function resolveItem(it){const d=getDef(it)||0,p=getPaint(it)||0,cn=getCustom(it),own=getRarity(it)||0;
   if(d===STICKER_DEF){const id=getSticker(it),s=id!==undefined&&CAT.stickers[id],nm=s?s.n:'Sticker'+(id!==undefined?' #'+id:'');
     return{w:'Sticker',s:nm.replace(/^Sticker \| /,''),full:nm,r:s?s.r:((own>=1&&own<=6)?own:3),img:s?s.i:null}}
   if(d===MUSIC_DEF){const id=getMusic(it),m=id!==undefined&&CAT.music[id],nm=m?m.n:'Music Kit'+(id!==undefined?' #'+id:'');
     return{w:'Music Kit',s:nm.replace(/^Music Kit \| /,''),full:nm,r:m?m.r:3,img:m?m.i:null}}
+  if(CAT.collect[d]&&!CAT.crates[d]&&!WEAPONS[d]){const c=CAT.collect[d];return{w:c.t,s:c.n,full:c.n,r:c.r,img:c.i}}
   if(isCrateDef(d)||CAT.crates[d]){const c=CAT.crates[d],nm=c?c.n:'Case #'+d;
     return{w:'Case',s:nm,full:nm,r:c?c.r:1,img:c?c.i:null}}
   const wn=WEAPONS[d]||(d?'Item '+d:'Item '+it.k),e=CAT.skins[d+'|'+p]||CAT.skins[wn+'|'+p];
   const skin=e?e.n.split(' | ').slice(1).join(' | ').replace(/^★ /,''):(p?(CAT.byPaint[p]||'Paint #'+p):'Vanilla'),label=cn?`"${cn}"`:(skin||'Vanilla');
   return{w:wn,s:label,full:wn+' | '+label,r:e?e.r:((own>=1&&own<=6)?own:(d>=500&&d<=516?6:3)),img:e?e.i:null}}
-const okItem=it=>{const d=getDef(it);return !d||!!WEAPONS[d]||d===STICKER_DEF||d===MUSIC_DEF||isCrateDef(d)||!!CAT.crates[d]};
+const okItem=it=>{const d=getDef(it);return !d||!!WEAPONS[d]||d===STICKER_DEF||d===MUSIC_DEF||isCrateDef(d)||!!CAT.crates[d]||!!CAT.collect[d]};
 function nameOf(it){const r=resolveItem(it);return[r.w,r.s,r.full]}
 // ==/PURE==
 
@@ -110,7 +112,7 @@ window.openUserInventory=function(s){viewed=s;showPage('inventory')};
 function renderSingleInventory(sid){$('trade-split-view').style.display='none';$('single-inv-view').style.display='block';$('send-trade-submit').style.display='none';
   $('inv-title').textContent='Inventory of '+uname(sid);renderInventoryPage()}
 function catStatus(){let e=$('cat-status');if(!e){e=document.createElement('div');e.id='cat-status';e.style.cssText='font-size:11px;color:#8f98a0;margin:4px 0 10px';$('inv-title').after(e)}
-  e.textContent=APP_VERSION+' | '+(CAT.ok?`Catalog: ${CAT.nS} skins, ${CAT.nT} stickers, ${CAT.nC} cases, ${CAT.nM} music kits loaded. Hover over an item to see its raw record.`:'Skin catalog could not be loaded (internet or ad blocker), so only weapon names are shown.')}
+  e.textContent=APP_VERSION+' | '+(CAT.ok?`Catalog: ${CAT.nS} skins, ${CAT.nT} stickers, ${CAT.nC} cases, ${CAT.nM} music kits, ${CAT.nB} badges loaded. Hover over an item to see its raw record.`:'Skin catalog could not be loaded (internet or ad blocker), so only weapon names are shown.')}
 window.renderInventoryPage=function(){catStatus();const q=$('inv-search').value.toLowerCase(),g=$('single-inv-grid');g.innerHTML='';
   const l=items(viewed||me).filter(i=>nameOf(i).join(' ').toLowerCase().includes(q));
   if(!l.length)g.innerHTML='<p style="color:#8f98a0;padding:20px">No items.</p>';l.forEach(i=>g.appendChild(tile(i)))};
